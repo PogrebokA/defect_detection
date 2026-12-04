@@ -90,3 +90,39 @@ INFO  [alembic.runtime.migration] Running upgrade  -> de7ff5150a04, Create defec
 | `GET /defects/1` | 200, запись целиком |
 | `GET /defects/999` | 404 Not Found |
 | `GET /stats/` | 200, `{"total":1,"by_class":[{"defect_class":"scratches","count":1}]}` |
+
+## Повторная проверка 04.12.2026
+
+После перезапуска PostgreSQL и сервисов тест повторён на чистом стенде.
+
+- `alembic current` → `de7ff5150a04 (head)`;
+- таблица `alembic_version` в БД содержит `de7ff5150a04`;
+- `POST /defects/` вернул запись `id=2` (`steel_002.jpg`, `crack`, 0.88);
+- слушатель получил событие:
+
+```
+[2026-12-04 16:51:49] Получено уведомление
+  Канал:        defect_detected
+  Payload:      '2,crack'
+  ID дефекта:   2
+  Класс дефекта: crack
+```
+
+Содержимое таблицы:
+
+```
+ id | image_filename | defect_class | confidence |         comment
+----+----------------+--------------+------------+--------------------------
+  1 | steel_001.jpg  | scratches    |       0.94 | тест
+  2 | steel_002.jpg  | crack        |       0.88 | повторная проверка 04.12
+```
+
+## Проверка схем Mermaid
+
+Все три диаграммы из README прогнаны через рендерер Mermaid:
+
+| Схема | Результат |
+| --- | --- |
+| `graph LR` (архитектура) | HTTP 200, PNG 39 КБ |
+| `sequenceDiagram` (обнаружение дефекта) | HTTP 200, PNG 88 КБ |
+| `erDiagram` (схема БД) | HTTP 200, PNG 62 КБ |
