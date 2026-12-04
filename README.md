@@ -5,6 +5,9 @@
 а о новых дефектах сообщает другим приложениям через
 `LISTEN/NOTIFY` — штатный механизм асинхронных уведомлений PostgreSQL.
 
+Декомпозиция задач ВКР и статус выполнения практических заданий №3–№5:
+[docs/decomposition.md](docs/decomposition.md).
+
 ## Возможности
 
 - REST API на FastAPI (автодокументация OpenAPI/Swagger);
@@ -40,9 +43,15 @@ PythonProject/
 ├── alembic/
 │   ├── env.py           # подключение моделей к autogenerate
 │   └── versions/        # файлы миграций
+├── db/
+│   └── defect_detection.sql   # дамп схемы и тестовых данных
+├── docs/
+│   ├── decomposition.md       # декомпозиция задач и статус заданий №3–№5
+│   └── evidence.md            # доказательства сквозного теста
 ├── alembic.ini          # строка подключения к БД
 ├── listener.py          # отдельное приложение-слушатель LISTEN/NOTIFY
 ├── requirements.txt
+├── setup.ps1            # venv + зависимости + миграции
 ├── start_postgres.ps1   # запуск локального кластера PostgreSQL (см. ниже)
 └── README.md
 ```
@@ -77,14 +86,14 @@ sequenceDiagram
 
     M->>ML: Фото стального изделия
     ML->>ML: Инференс модели
-    ML->>API: POST /defects/ (JSON: класс, confidence, bbox)
+    ML->>API: POST /defects/ с классом, confidence и bbox
     API->>API: Валидация Pydantic
-    API->>DB: BEGIN; INSERT INTO defect_detections; SELECT pg_notify('defect_detected', 'id,class'); COMMIT
-    DB-->>API: id записи
-    API-->>ML: 201 Created + JSON записи
-    DB-->>L: NOTIFY defect_detected (payload)
+    API->>DB: BEGIN, INSERT и pg_notify в одной транзакции
+    DB-->>API: COMMIT и id записи
+    API-->>ML: 201 Created и JSON записи
+    DB-->>L: NOTIFY defect_detected с payload id,class
     L->>L: Печать события: время, канал, id, класс
-    L-->>M: Обработка события (например, push-уведомление)
+    L-->>M: Обработка события, например push-уведомление
 ```
 
 ## Схема базы данных
@@ -95,11 +104,11 @@ erDiagram
         integer id PK "Первичный ключ"
         varchar image_filename "Имя файла изображения, NOT NULL"
         varchar defect_class "Класс дефекта, NOT NULL"
-        double precision confidence "Уверенность 0..1, NOT NULL"
-        double precision bbox_x "X рамки, NULL"
-        double precision bbox_y "Y рамки, NULL"
-        double precision bbox_w "Ширина рамки, NULL"
-        double precision bbox_h "Высота рамки, NULL"
+        double confidence "Уверенность 0..1, NOT NULL"
+        double bbox_x "X рамки, NULL"
+        double bbox_y "Y рамки, NULL"
+        double bbox_w "Ширина рамки, NULL"
+        double bbox_h "Высота рамки, NULL"
         text comment "Комментарий, NULL"
         timestamptz detected_at "Время обнаружения, default now()"
     }
