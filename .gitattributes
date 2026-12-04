@@ -1,0 +1,5 @@
+# Нормализуем переводы строк (Windows -> репозиторий)
+* text=auto
+
+# Скрипты PowerShell храним с CRLF
+*.ps1 text eol=crlf
