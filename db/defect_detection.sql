@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict vUCV9eBzBOJ1nbXT6dTnyoXjxmEN0T797NkkdY4qN0eOeNbYJ7AkZaiCdJVs1Wd
+\restrict 4AjKTIkxvnZILgMHQQkfbTrcf4BXfS6qqbIJ7nxjW1pXb9ODptT6NhM5iTwLavV
 
 -- Dumped from database version 19.0
 -- Dumped by pg_dump version 19.0
@@ -92,6 +92,7 @@ de7ff5150a04
 
 COPY public.defect_detections (id, image_filename, defect_class, confidence, bbox_x, bbox_y, bbox_w, bbox_h, comment, detected_at) FROM stdin;
 1	steel_001.jpg	scratches	0.94	120.5	45	80	30	тест	2026-12-03 08:51:37.672535+05
+2	steel_002.jpg	crack	0.88	10	20	15	40	повторная проверка 04.12	2026-12-04 16:51:48.99737+05
 \.
 
 
@@ -99,7 +100,7 @@ COPY public.defect_detections (id, image_filename, defect_class, confidence, bbo
 -- Name: defect_detections_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.defect_detections_id_seq', 1, true);
+SELECT pg_catalog.setval('public.defect_detections_id_seq', 2, true);
 
 
 --
@@ -136,5 +137,5 @@ CREATE INDEX ix_defect_detections_id ON public.defect_detections USING btree (id
 -- PostgreSQL database dump complete
 --
 
-\unrestrict vUCV9eBzBOJ1nbXT6dTnyoXjxmEN0T797NkkdY4qN0eOeNbYJ7AkZaiCdJVs1Wd
+\unrestrict 4AjKTIkxvnZILgMHQQkfbTrcf4BXfS6qqbIJ7nxjW1pXb9ODptT6NhM5iTwLavV
 
