@@ -1,195 +1,100 @@
-# Учёт дефектов стальных изделий (ВКР)
+# Учёт дефектов стальных изделий
 
-Учебный backend-сервис для регистрации дефектов, найденных ML-моделью на
-фотографиях стальных изделий. Сервис хранит результаты в PostgreSQL,
-а о новых дефектах сообщает другим приложениям через
-`LISTEN/NOTIFY` — штатный механизм асинхронных уведомлений PostgreSQL.
+Сервис ВКР принимает результаты детекции на фотографиях, сохраняет их в PostgreSQL и отправляет уведомления отдельному процессу. Для проверки достаточно передать JSON с результатом модели. Обучение и запуск самой модели в этот сервис не входят.
 
-Декомпозиция задач ВКР и статус выполнения практических заданий №3–№5:
-[docs/decomposition.md](docs/decomposition.md).
+[Декомпозиция ВКР](docs/decomposition.md) · [Сценарий защиты](docs/defense.md) · [Переход со старой БД](docs/migration.md)
 
-## Возможности
-
-- REST API на FastAPI (автодокументация OpenAPI/Swagger);
-- хранение записей о дефектах в PostgreSQL через SQLAlchemy ORM;
-- миграции схемы БД через Alembic;
-- асинхронные уведомления: backend делает `NOTIFY defect_detected`,
-  отдельный процесс `listener.py` делает `LISTEN defect_detected` и печатает события;
-- валидация входных данных через Pydantic.
-
-## Стек
-
-| Слой | Технология |
+| ЛР | Что показать |
 | --- | --- |
-| Язык | Python 3.11+ |
-| Web-фреймворк | FastAPI + Uvicorn |
-| ORM | SQLAlchemy 2.0 |
-| Драйвер БД | psycopg2-binary |
-| БД | PostgreSQL 16+ (проверено на 19) |
-| Миграции | Alembic |
-| Валидация | Pydantic v2 |
-| Уведомления | PostgreSQL LISTEN/NOTIFY |
+| 3 | [Три миграции Flyway](flyway/sql) и таблицу `flyway_schema_history` |
+| 4 | [FastAPI](app/main.py) и [слушатель PostgreSQL](listener.py) |
+| 5 | Инструкцию, примеры запросов и три схемы ниже |
+| 6 | [Загрузку параметров из Vault KV v2](app/vault.py) и [политику чтения](vault/init.sh) |
+| 7 | [Самостоятельный стенд ABAC](abac_app/README.md) с собственным Compose |
 
-## Структура проекта
+## Запуск в Windows
 
-```
-PythonProject/
-├── app/
-│   ├── __init__.py
-│   ├── database.py      # engine, SessionLocal, Base, get_db()
-│   ├── models.py        # ORM-модель DefectDetection
-│   ├── schemas.py       # Pydantic-схемы DefectCreate / DefectResponse
-│   └── main.py          # FastAPI-приложение и эндпоинты
-├── alembic/
-│   ├── env.py           # подключение моделей к autogenerate
-│   └── versions/        # файлы миграций
-├── db/
-│   └── defect_detection.sql   # дамп схемы и тестовых данных
-├── docs/
-│   ├── decomposition.md       # декомпозиция задач и статус заданий №3–№5
-│   └── evidence.md            # доказательства сквозного теста
-├── alembic.ini          # строка подключения к БД
-├── listener.py          # отдельное приложение-слушатель LISTEN/NOTIFY
-├── requirements.txt
-├── setup.ps1            # venv + зависимости + миграции
-├── start_postgres.ps1   # запуск локального кластера PostgreSQL (см. ниже)
-└── README.md
+Установите и запустите Docker Desktop в режиме Linux-контейнеров. В PowerShell перейдите в корень репозитория. При первом запуске нужен интернет для загрузки образов.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
+docker compose ps -a
+docker compose -f abac_app/compose.yaml up -d --build
 ```
 
-## Архитектура системы
+Откройте [Swagger основного API](http://127.0.0.1:8000/docs) и [стенд ABAC](http://127.0.0.1:8001/). Сервисы `flyway` и `vault-init` завершаются с кодом 0 после подготовки схемы и секретов. Убедитесь, что `listener` запущен, прежде чем отправлять событие.
+
+Скрипт создаёт локальный `.env` со случайными значениями при отсутствии файла и запускает `docker compose up -d --build`. На других ОС можно заполнить обе переменные по образцу [.env.example](.env.example) разными случайными шестнадцатеричными строками и запустить Compose вручную. Не публикуйте `.env` и полный вывод `docker compose config` или лог сервера Vault.
+
+Используется новая БД в томе `pgdata`. Локальная установка PostgreSQL и архивный дамп при запуске не затрагиваются. Не меняйте пароль в `.env` без согласованной смены пароля роли PostgreSQL. Остановка с сохранением данных БД выполняется так
+
+```powershell
+docker compose down
+docker compose -f abac_app/compose.yaml down
+```
+
+## Архитектура
 
 ```mermaid
-graph LR
-    MOBILE["Мобильное приложение<br/>(съёмка изделия)"]
-    ML["ML-модель<br/>(детекция дефектов)"]
-    API["FastAPI backend<br/>POST /defects/"]
-    DB[("PostgreSQL<br/>defect_detections")]
-    LISTENER["Listener<br/>LISTEN defect_detected"]
-
-    MOBILE -- "фото изделия" --> ML
-    ML -- "класс, confidence, bbox" --> API
-    API -- "INSERT + pg_notify()" --> DB
-    DB -- "NOTIFY defect_detected" --> LISTENER
-    LISTENER -- "событие о дефекте" --> MOBILE
+flowchart LR
+    Client["Клиент с результатом модели"] -->|JSON| API["FastAPI + SQLAlchemy"]
+    Init["vault-init"] -->|KV v2 и политика| Vault["HashiCorp Vault"]
+    API -->|Чтение секрета| Vault
+    Listener["listener.py"] -->|Чтение секрета| Vault
+    Flyway -->|V1–V3| DB[("PostgreSQL 17")]
+    API -->|INSERT и pg_notify| DB
+    DB -->|Событие после COMMIT| Listener
 ```
 
-## Процесс обнаружения дефекта
+Контейнеры API и слушателя получают адрес Vault и путь к файлу с токеном. При старте они читают `secret/data/defects/db`. Там лежат адрес, порт, имя базы, логин и пароль. SQLAlchemy формирует URL из отдельных полей, а слушатель передаёт их в psycopg2. Без секрета процессы не запускаются.
+
+Это локальный учебный режим Vault dev с HTTP внутри сети Compose. Для первичной настройки пароль получают PostgreSQL, Flyway и `vault-init`. Токен администратора нужен серверу Vault и `vault-init`. Приложения используют токен с правом чтения одного пути на 24 часа. Содержимое Vault теряется при перезапуске сервера. Для повторной инициализации выполните `docker compose down` и снова запустите `setup.ps1`. Для промышленной среды потребуются постоянное хранилище Vault, TLS и отдельная аутентификация сервисов.
+
+## Запись и доставка события
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    participant M as Мобильное приложение
-    participant ML as ML-модель
-    participant API as FastAPI backend
-    participant DB as PostgreSQL
-    participant L as Listener
-
-    M->>ML: Фото стального изделия
-    ML->>ML: Инференс модели
-    ML->>API: POST /defects/ с классом, confidence и bbox
-    API->>API: Валидация Pydantic
-    API->>DB: BEGIN, INSERT и pg_notify в одной транзакции
-    DB-->>API: COMMIT и id записи
-    API-->>ML: 201 Created и JSON записи
-    DB-->>L: NOTIFY defect_detected с payload id,class
-    L->>L: Печать события: время, канал, id, класс
-    L-->>M: Обработка события, например push-уведомление
+    participant C as Клиент
+    participant A as API
+    participant P as PostgreSQL
+    participant L as Слушатель
+    L->>P: LISTEN defect_detected
+    C->>A: POST /defects/
+    A->>P: INSERT
+    P-->>A: id
+    A->>P: pg_notify с id и классом
+    A->>P: COMMIT
+    P-->>L: defect_detected
+    A-->>C: 201 и запись со статусом new
 ```
 
-## Схема базы данных
+## Схема БД после V3
 
 ```mermaid
 erDiagram
-    DEFECT_DETECTIONS {
-        integer id PK "Первичный ключ"
-        varchar image_filename "Имя файла изображения, NOT NULL"
-        varchar defect_class "Класс дефекта, NOT NULL"
-        double confidence "Уверенность 0..1, NOT NULL"
-        double bbox_x "X рамки, NULL"
-        double bbox_y "Y рамки, NULL"
-        double bbox_w "Ширина рамки, NULL"
-        double bbox_h "Высота рамки, NULL"
-        text comment "Комментарий, NULL"
-        timestamptz detected_at "Время обнаружения, default now()"
+    defect_detections {
+        int id PK
+        varchar image_filename
+        varchar defect_class
+        float confidence
+        float bbox_x
+        float bbox_y
+        float bbox_w
+        float bbox_h
+        text comment
+        timestamptz detected_at
+        varchar status
+    }
+    flyway_schema_history {
+        int installed_rank PK
+        varchar version
+        varchar description
+        int checksum
+        boolean success
     }
 ```
 
-## Развёртывание (PowerShell)
-
-### 1. PostgreSQL
-
-Убедитесь, что служба PostgreSQL запущена и слушает порт 5432:
-
-```powershell
-Get-Service *postgres*
-netstat -ano | findstr ":5432"
-```
-
-Создайте базу и пользователя (пароль суперпользователя `1`):
-
-```powershell
-$env:PGPASSWORD="1"
-psql -U postgres -h localhost -c "CREATE USER app_user WITH PASSWORD '1';"
-psql -U postgres -h localhost -c "CREATE DATABASE defect_detection OWNER app_user;"
-psql -U postgres -h localhost -d defect_detection -c "GRANT ALL ON SCHEMA public TO app_user;"
-```
-
-Проверка подключения приложения:
-
-```powershell
-$env:PGPASSWORD="1"
-psql -U app_user -h localhost -d defect_detection -c "SELECT current_user;"
-```
-
-### 2. Виртуальное окружение и зависимости
-
-```powershell
-cd C:\Users\apogr\PycharmProjects\PythonProject
-py -3.14 -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-> На этой машине команда `python` вне venv указывает на заглушку Microsoft Store,
-> поэтому venv создаётся через `py -3.14` (или `py -3.11`, если установлен 3.11).
-> Если PowerShell блокирует `Activate.ps1`, выполните один раз:
-> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, либо запускайте
-> интерпретатор напрямую: `.\venv\Scripts\python.exe ...`.
-
-### 3. Миграции
-
-```powershell
-alembic upgrade head
-alembic history
-```
-
-Проверить, что таблица создана:
-
-```powershell
-$env:PGPASSWORD="1"
-psql -U app_user -h localhost -d defect_detection -c "\d defect_detections"
-```
-
-### 4. Запуск (два терминала)
-
-Терминал 1 — API:
-
-```powershell
-cd C:\Users\apogr\PycharmProjects\PythonProject
-.\venv\Scripts\Activate.ps1
-uvicorn app.main:app --reload --port 8000
-```
-
-Терминал 2 — слушатель уведомлений:
-
-```powershell
-cd C:\Users\apogr\PycharmProjects\PythonProject
-.\venv\Scripts\Activate.ps1
-python listener.py
-```
-
-Swagger UI: <http://127.0.0.1:8000/docs>
+Для служебной таблицы показаны основные поля. История миграций не связана с отдельными дефектами. Допустимые статусы — `new`, `confirmed`, `rejected`. API создаёт записи со статусом `new`.
 
 ## Руководство пользователя
 
@@ -210,7 +115,7 @@ Invoke-RestMethod -Uri "http://127.0.0.1:8000/defects/" -Method Post `
   -Body ([System.Text.Encoding]::UTF8.GetBytes($body))
 ```
 
-Вариант 2 — `curl.exe` (синтаксис для cmd.exe / Git Bash; в PowerShell
+Вариант 2 — `curl.exe` (синтаксис для cmd.exe; в PowerShell
 кавычки внутри JSON нужно экранировать обратным слэшем):
 
 ```bat
@@ -224,6 +129,7 @@ curl -X POST http://127.0.0.1:8000/defects/ ^
 ```json
 {
   "id": 1,
+  "status": "new",
   "image_filename": "steel_001.jpg",
   "defect_class": "scratches",
   "confidence": 0.94,
@@ -236,7 +142,7 @@ curl -X POST http://127.0.0.1:8000/defects/ ^
 }
 ```
 
-В терминале слушателя появится:
+В журнале `docker compose logs listener` появится сообщение вида
 
 ```
 [2026-12-03 08:51:37] Получено уведомление
@@ -283,41 +189,3 @@ curl.exe "http://127.0.0.1:8000/stats/"
 3. `listener.py` находится в режиме autocommit, поэтому `LISTEN` работает сразу,
    а `select()` освобождает CPU, пока событий нет.
 4. Payload разбирается по первой запятой: `<id>,<defect_class>`.
-
-## Перенос на другой компьютер
-
-Папки `venv` и `.venv` в архив **не входят** — виртуальное окружение не переносимо,
-его нужно создать заново на новом месте.
-
-1. Установите PostgreSQL (пароль суперпользователя `1`), запустите службу.
-2. Создайте БД и пользователя (SQL из раздела «Развёртывание»).
-3. Выполните `.\setup.ps1` — он создаст venv, поставит зависимости и применит миграции.
-4. Либо, чтобы получить уже заполненную БД, восстановите дамп:
-   ```powershell
-   $env:PGPASSWORD="1"
-   psql -U app_user -h localhost -d defect_detection -f db\defect_detection.sql
-   ```
-5. Запустите сервер и слушатель в двух терминалах (см. выше).
-
-Доказательства прохождения теста (ответы API, SQL, вывод listener, Alembic)
-лежат в `docs/evidence.md`.
-
-## Особенности текущей машины
-
-> Этот раздел относится только к компьютеру, на котором готовилась работа.
-> На другом ПК достаточно стандартной установки PostgreSQL.
-
-На этом компьютере системная установка PostgreSQL 19 повреждена: в
-`C:\Program Files\PostgreSQL\19\bin` отсутствуют `postgres.exe` и `pg_ctl.exe`,
-поэтому служба `postgresql-x64-19` не запускается (ошибка «не удалось войти в систему»).
-Чтобы не трогать системные каталоги, рядом развёрнут отдельный кластер:
-
-- бинарники: `%LOCALAPPDATA%\opencode-pgsql\pgsql\bin`;
-- данные: `%LOCALAPPDATA%\opencode-pgsql\data`;
-- порт: 5432; суперпользователь `postgres`, пароль `1`;
-- запуск: `.\start_postgres.ps1`; остановка: `pg_ctl -D $env:LOCALAPPDATA\opencode-pgsql\data stop`.
-
-После перезагрузки компьютера кластер нужно запустить снова (или настроить
-автозапуск, см. `start_postgres.ps1`). Полноценное лечение — переустановить
-PostgreSQL 19 из `%USERPROFILE%\Downloads\postgresql-19.0-2-windows-x64.exe`
-(тип установки — как служба Windows), после чего использовать стандартный путь.
