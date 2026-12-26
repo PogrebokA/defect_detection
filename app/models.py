@@ -14,7 +14,7 @@ class DefectDetection(Base):
     __tablename__ = "defect_detections"
 
     # Первичный ключ
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True)
 
     # Имя файла изображения, на котором найден дефект
     image_filename = Column(String(255), nullable=False)
@@ -33,6 +33,8 @@ class DefectDetection(Base):
 
     # Произвольный комментарий оператора
     comment = Column(Text, nullable=True)
+
+    status = Column(String(16), nullable=False, server_default="new")
 
     # Дата и время обнаружения: по умолчанию — текущее время на сервере БД
     detected_at = Column(

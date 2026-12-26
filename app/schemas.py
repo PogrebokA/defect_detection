@@ -54,3 +54,4 @@ class DefectResponse(BaseModel):
     bbox_h: float | None = None
     comment: str | None = None
     detected_at: datetime
+    status: str

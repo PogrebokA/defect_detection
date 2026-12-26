@@ -1,0 +1,12 @@
+services:
+  flyway:
+    image: flyway/flyway:11.13.2
+    environment:
+      FLYWAY_URL: ${FLYWAY_URL:-jdbc:postgresql://db:5432/defect_detection}
+      FLYWAY_USER: ${DB_USER:-app_user}
+      FLYWAY_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      FLYWAY_CLEAN_DISABLED: "true"
+      FLYWAY_SCHEMAS: public
+    volumes:
+      - ./sql:/flyway/sql:ro
+    command: migrate
