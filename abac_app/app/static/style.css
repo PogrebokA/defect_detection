@@ -1,0 +1,37 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f8;color:#142942;font:16px/1.45 'Segoe UI',sans-serif}
+.wrap{width:min(1080px,93%);margin:auto}
+header{background:#10263e;color:white}
+.bar,.tags,.rule,.entry,button{display:flex;align-items:center;gap:12px}
+header .bar{height:74px}
+header span{color:#75d8bb;margin:0 6px}
+small{margin-left:auto;color:#536578;font-size:13px;font-weight:600}
+header small{color:#96ebd1;letter-spacing:1.6px}
+h1{font-size:clamp(28px,4vw,36px);letter-spacing:-1px;margin:32px 0 2px}
+p{margin:0 0 24px;color:#51667a}
+h2{font-size:21px;margin:0}
+.grid,.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+form,section{background:white;border:1px solid #dce4ed;border-radius:16px;padding:26px;box-shadow:0 4px 12px #16345305;min-width:0}
+label{display:block;font-size:14px;font-weight:600;margin-top:18px;min-width:0}
+select,button{width:100%;padding:12px;font:inherit;font-size:16px;border:1px solid #bacad8;background:white;border-radius:8px;color:inherit;margin-top:6px;cursor:pointer}
+select{font-weight:400}
+.tags{margin-top:8px;gap:6px;flex-wrap:wrap}
+.tags span{background:#eef3f8;color:#405873;padding:3px 8px;border-radius:5px;font-size:13px}
+button{background:#09695e;color:white;border:0;justify-content:center;margin-top:24px;font-weight:600}
+button:hover{background:#07564d}
+button:disabled{opacity:.6}
+#verdict{margin:20px 0 8px;padding:20px;border-radius:9px;background:#eef3f8}
+#verdict.good,.good{background:#ddf7ee;color:#066252}
+#verdict.bad,.bad{background:#ffebe7;color:#9e3020}
+#verdict b{display:block;font-size:22px;margin-bottom:3px}
+.rule,.entry{padding:14px 0;border-bottom:1px solid #e4ebf1}
+.rule:last-child,.entry:last-child{border:0}
+.rule span,.entry b{border-radius:6px;font-size:14px;padding:4px 10px}
+.rule span{font-size:18px;font-weight:bold}
+.rule small{display:block;font-weight:400;font-size:14px}
+.log{margin:20px 0 48px}
+.log .bar{margin-bottom:14px}
+.entry{font-size:14px;flex-wrap:wrap}
+.entry b{margin-left:auto}
+time{font-variant-numeric:tabular-nums;color:#536578}
+@media(max-width:780px){.grid{grid-template-columns:100%}form,section{padding:18px}.pair{gap:8px}header small{display:none}.entry{gap:6px}select{font-size:14px;padding:10px 6px}}

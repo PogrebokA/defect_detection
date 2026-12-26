@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Контроль доступа · ОТК</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/main.js"></script>
+<header><div class="wrap bar">
+<svg width="35" height="38" viewBox="0 0 36 40" fill="none" aria-hidden="true">
+<path d="M18 2 34 8v11q0 11-16 19Q2 30 2 19V8Z" stroke="#90eed1" stroke-width="3"/>
+<path d="m10 19 6 6 11-12" stroke="white" stroke-width="3"/></svg>
+<strong>ОТК <span>/</span> Стальные изделия</strong><small>ЛР 07 · ABAC</small></div></header>
+<main class="wrap">
+<h1>Контроль доступа</h1>
+<p>Учебная проверка прав на работу с дефектами изделий</p>
+<div class="grid">
+<form id="request">
+<h2>Запрос доступа</h2>
+<label>Сотрудник<select id="employee" required></select></label>
+<div id="profile" class="tags"></div>
+<label>Карта дефекта<select id="defect" required></select></label>
+<div id="object" class="tags"></div>
+<div class="pair">
+<label>Действие<select id="action" required></select></label>
+<label>Текущая смена<select id="shift"><option>День</option><option>Ночь</option></select></label>
+</div>
+<button id="submit" disabled>Проверить доступ <span>→</span></button>
+</form>
+<section id="result" aria-live="polite">
+<h2>Решение политики</h2>
+<div id="verdict">Выберите параметры и нажмите «Проверить доступ».</div>
+<div id="checks"></div>
+</section>
+</div>
+<section class="log"><div class="bar"><h2>Журнал проверок</h2><small>Последние 50</small></div>
+<div id="entries"></div>
+</section>
+</main>
+</html>
