@@ -1,27 +1,24 @@
-# Установка зависимостей и подготовка БД (Windows, PowerShell).
-# Использование:  .\setup.ps1
-# Предусловие: PostgreSQL запущен на localhost:5432, созданы БД defect_detection
-# и пользователь app_user (см. README, раздел "Развёртывание").
-
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
-# 1. Виртуальное окружение (если ещё нет)
-if (-not (Test-Path "venv\Scripts\python.exe")) {
-    Write-Host "Создаю venv..."
-    py -m venv venv
+function New-LabSecret {
+    $bytes = New-Object byte[] 32
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    return [BitConverter]::ToString($bytes).Replace('-', '')
 }
 
-# 2. Зависимости
-Write-Host "Устанавливаю зависимости..."
-& ".\venv\Scripts\python.exe" -m pip install --upgrade pip --quiet
-& ".\venv\Scripts\python.exe" -m pip install -r requirements.txt
-
-# 3. Миграции
-Write-Host "Применяю миграции Alembic..."
-& ".\venv\Scripts\alembic.exe" upgrade head
-
-Write-Host ""
-Write-Host "Готово. Запуск в двух терминалах:" -ForegroundColor Green
-Write-Host "  .\venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000"
-Write-Host "  .\venv\Scripts\python.exe listener.py"
+if (-not (Test-Path .env)) {
+    @("DB_PASSWORD=$(New-LabSecret)", "VAULT_DEV_TOKEN=$(New-LabSecret)") |
+        Set-Content -Encoding ascii .env
+}
+docker compose up -d --build
+if ($LASTEXITCODE) { throw 'Check docker compose logs' }
+for ($i = 0; $i -lt 60; $i++) {
+    try {
+        $null = Invoke-RestMethod http://127.0.0.1:8000/stats/ -TimeoutSec 2
+        Write-Host 'API ready: http://127.0.0.1:8000/docs'
+        return
+    } catch { Start-Sleep 2 }
+}
+throw 'API unavailable. Check docker compose logs api'

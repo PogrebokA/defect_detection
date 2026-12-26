@@ -18,14 +18,7 @@ from datetime import datetime
 import psycopg2
 import psycopg2.extensions
 
-# Параметры подключения к PostgreSQL (те же, что у backend'а)
-DB_CONFIG = {
-    "dbname": "defect_detection",
-    "user": "app_user",
-    "password": "1",
-    "host": "localhost",
-    "port": 5432,
-}
+from app.vault import database_config
 
 # Канал, который слушаем
 CHANNEL = "defect_detected"
@@ -47,7 +40,7 @@ def parse_payload(payload: str) -> tuple[str, str]:
 
 def connect() -> psycopg2.extensions.connection:
     """Подключиться к БД в режиме autocommit и встать на прослушивание канала."""
-    conn = psycopg2.connect(**DB_CONFIG)
+    conn = psycopg2.connect(**database_config())
     # LISTEN работает только вне управляемой транзакции
     conn.set_isolation_level(psycopg2.extensions.ISOLATION_LEVEL_AUTOCOMMIT)
     with conn.cursor() as cur:
@@ -63,12 +56,11 @@ def main() -> None:
     except AttributeError:
         pass
 
+    conn = connect()
     print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] Слушатель запущен.")
-    print(f"  БД:      {DB_CONFIG['dbname']}@{DB_CONFIG['host']}:{DB_CONFIG['port']}")
     print(f"  Канал:   {CHANNEL}")
     print("  Ожидание событий... (Ctrl+C для выхода)\n")
 
-    conn = connect()
     try:
         while True:
             # select() ждёт появления данных в сокете заданное время

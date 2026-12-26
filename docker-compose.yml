@@ -1,0 +1,80 @@
+x-python: &python
+  build: .
+  environment:
+    VAULT_ADDR: http://vault:8200
+    VAULT_TOKEN_FILE: /tokens/reader
+  volumes:
+    - tokens:/tokens:ro
+  depends_on:
+    flyway:
+      condition: service_completed_successfully
+    vault-init:
+      condition: service_completed_successfully
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: defect_detection
+      POSTGRES_USER: app_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run setup.ps1}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "app_user", "-d", "defect_detection"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  flyway:
+    extends:
+      file: flyway/compose.yaml
+      service: flyway
+    depends_on:
+      db:
+        condition: service_healthy
+
+  vault:
+    image: hashicorp/vault:1.21
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_DEV_TOKEN:?Run setup.ps1}
+      VAULT_ADDR: http://127.0.0.1:8200
+    cap_add: [IPC_LOCK]
+    healthcheck:
+      test: ["CMD", "vault", "status"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  vault-init:
+    image: hashicorp/vault:1.21
+    user: "0"
+    entrypoint: ["/bin/sh", "/init.sh"]
+    environment:
+      VAULT_ADDR: http://vault:8200
+      VAULT_TOKEN: ${VAULT_DEV_TOKEN:?Run setup.ps1}
+      DB_PASSWORD: ${DB_PASSWORD:?Run setup.ps1}
+    volumes:
+      - ./vault/init.sh:/init.sh:ro
+      - tokens:/tokens
+    depends_on:
+      vault:
+        condition: service_healthy
+
+  api:
+    <<: *python
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/stats/')"]
+      interval: 4s
+      timeout: 4s
+      retries: 15
+
+  listener:
+    <<: *python
+    command: python listener.py
+
+volumes:
+  pgdata:
+  tokens:
