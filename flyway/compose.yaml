@@ -7,6 +7,7 @@ services:
       FLYWAY_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
       FLYWAY_CLEAN_DISABLED: "true"
       FLYWAY_SCHEMAS: public
+      FLYWAY_LOCATIONS: filesystem:/migrations
     volumes:
-      - ./sql:/flyway/sql:ro
+      - ./sql:/migrations:ro
     command: migrate
